@@ -1,0 +1,3 @@
+interface:
+  display_name: "Read GAMS GDX"
+  short_description: "Inspect and query GDX files with R GAMS Transfer"
