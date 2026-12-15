@@ -1,0 +1,3 @@
+interface:
+  display_name: "Run GAMS"
+  short_description: "Run GAMS models and summarize errors and solve statuses"
