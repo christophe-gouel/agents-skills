@@ -1,48 +1,23 @@
 # R GAMS Transfer recipes
 
-Run these blocks in an R session, or save the needed blocks in order and run the script with `Rscript`. Set `path` to the absolute path of a GDX file.
+Source [the helpers](../scripts/read-gdx.R) once as described in [the skill](../SKILL.md). Set `path` to the absolute path of a GDX file.
 
 ## Inventory without records
 
 ```r
-meta <- gamstransfer::Container$new()
-meta$read(path, records = FALSE)
-symbols <- meta$listSymbols()
-print(symbols)
-if (length(symbols)) {
-  print(setNames(
-    lapply(meta$getSymbols(symbols), function(s) s$domainNames),
-    symbols
-  ))
-}
+domains <- gdx_inventory(path)
+print(head(domains, 20L))
 ```
 
-This inventory shows names and domains. It does not show how many records the file stores for each symbol: `numberRecords` is zero in a metadata-only container. To get the stored record counts without loading records, run `gdxdump` from the shell:
-
-```sh
-gdxdump "$path" symbols
-```
-
-The `Records` column gives the count for each symbol.
+The list maps symbol names to domain names. Metadata-only reads report zero records. For stored counts, run `gdxdump "$path" symbols` in the shell and inspect the `Records` column.
 
 ## Read and summarize selected symbols
 
-Use this helper for one or more symbols in the same file. It returns one list entry per requested symbol. If a requested symbol is absent, the read fails rather than treating it as empty.
+Read one or more symbols together. A missing symbol raises an error. For this example, replace `production` with a numeric parameter name. For variables and equations, inspect `names(records)` and select the needed attribute, such as `level` or `marginal`.
 
 ```r
-read_records <- function(path, symbols) {
-  stopifnot(length(symbols) > 0L, !anyDuplicated(tolower(symbols)))
-  container <- gamstransfer::Container$new()
-  container$read(path, symbols = symbols)
-  records <- container$getSymbols(symbols)
-  setNames(lapply(records, function(s) s$records), symbols)
-}
-```
-
-Set `symbol` to a numeric parameter name. For variables and equations, inspect `names(records)` and select the needed attribute, such as `level` or `marginal`.
-
-```r
-records <- read_records(path, symbol)[[1L]]
+data_by_symbol <- gdx_read(path, "production")
+records <- data_by_symbol[[1L]]
 if (!is.null(records)) {
   print(head(records, 10L))
 }
@@ -61,45 +36,19 @@ print(data.frame(
 ))
 ```
 
-The finite sum includes `EPS` as zero. The four nonfinite counts explain which records the sum excludes. When the parameter has no finite records, the example reports `NA` for the summary instead of reporting a sum of zero.
+The finite sum includes `EPS` as zero. The four nonfinite counts explain which records the sum excludes. When the parameter has no finite records, the example reports `NA` instead of a sum of zero.
 
 ## Read several scenarios
 
-Set `paths` to a named character vector of absolute GDX paths, with a unique scenario label for each. Set `symbols` to the names to read from every file. The code stops if a symbol's columns, which are named after its domains, differ across scenarios. This example reads the selected symbols together once per file and stacks each symbol separately.
+Give each path a unique scenario label and specify the symbols once.
 
 ```r
-stopifnot(
-  length(paths) > 0L,
-  length(names(paths)) == length(paths),
-  !anyNA(names(paths)),
-  all(nzchar(names(paths))),
-  !anyDuplicated(names(paths))
-)
-by_file <- lapply(paths, read_records, symbols = symbols)
-stacked <- setNames(
-  lapply(symbols, function(symbol) {
-    parts <- lapply(by_file, `[[`, symbol)
-    parts <- Filter(Negate(is.null), parts)
-    if (!length(parts)) {
-      return(NULL)
-    }
-    schema <- names(parts[[1L]])
-    stopifnot(!"scenario" %in% schema)
-    parts <- Map(
-      function(records, scenario) {
-        stopifnot(identical(names(records), schema))
-        factors <- vapply(records, is.factor, logical(1))
-        records[factors] <- lapply(records[factors], as.character)
-        records$scenario <- rep(scenario, nrow(records))
-        records
-      },
-      parts,
-      names(parts)
-    )
-    do.call(rbind, unname(parts))
-  }),
-  symbols
+stacked <- gdx_read_scenarios(
+  paths = c(baseline = "/path/to/baseline.gdx", reform = "/path/to/reform.gdx"),
+  symbols = c("production", "prices")
 )
 ```
 
-An empty scenario contributes no rows. If every scenario is empty for a symbol, its entry in `stacked` is `NULL`. If the stacked data will not fit in memory, summarize each file inside the `lapply()` call and keep only those summaries.
+Each file is read once. `stacked$production` and `stacked$prices` contain the rows from each scenario, with factor columns converted to character and labels in `scenario`. The helper rejects inconsistent column names or order and an existing `scenario` column.
+
+Empty scenarios contribute no rows. If all scenarios are empty for a symbol, its entry is `NULL`. If the stack would exceed available memory, call `gdx_read()` separately for each file and retain only summaries.

@@ -7,8 +7,10 @@ description: Inspect and query GAMS Data Exchange (.gdx) files in R using the ga
 
 Use R GAMS Transfer (`gamstransfer`) for all GDX reads and base R for analysis. Reuse loaded records for follow-up queries.
 
-1. If the symbol is unknown, read metadata with `container$read(path, records = FALSE)`. List symbols and their domains without loading records. Do not report record counts from a metadata-only container, which reports zero records. For record counts per symbol without loading records, run `gdxdump <path> symbols` and use them to decide what to load.
-2. If the symbols are known, pass their names together to `container$read(path, symbols = symbols)`. Read one file per container. Use the returned symbols' `records` data frames. An empty symbol can have `NULL` records.
+Source [the R helpers](scripts/read-gdx.R) once per R session with `source(file.path(skill_dir, "scripts", "read-gdx.R"))`. Set `skill_dir` to the absolute directory containing this `SKILL.md`, not the project working directory.
+
+1. If the symbol is unknown, use `gdx_inventory(path)` to list symbols and domains without loading records. For stored record counts, run `gdxdump <path> symbols` instead of relying on metadata-only counts.
+2. Pass all requested names together to `gdx_read(path, symbols)` for one file or `gdx_read_scenarios(paths, symbols)` for a named vector of scenario paths. Both return a list keyed by symbol. An empty symbol can have `NULL` records.
 3. A preview limits the displayed rows, not the read. GAMS Transfer loads the whole selected symbol. If the selected records do not fit in memory, ask for a smaller GDX extract. For many files, summarize each file before stacking if you only need summaries.
 
 Use the [R recipes](references/recipes.md) for inventories, bounded output, and reading several scenarios.
