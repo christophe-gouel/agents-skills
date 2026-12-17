@@ -1,0 +1,5 @@
+# Default: git detects text files, stores LF, checks out per platform
+*           text=auto
+
+# Must stay LF everywhere (run by bash)
+*.sh        text eol=lf
