@@ -1,9 +1,9 @@
 ---
-name: read-gdx
-description: Inspect and query GAMS Data Exchange (.gdx) files. Use for symbol inventories, record previews, filters, aggregates, and stacking records from several scenario files.
+name: read-gdx-with-r
+description: Inspect and query GAMS Data Exchange (.gdx) files in R using the gamstransfer package. Use for symbol inventories, record previews, filters, aggregates, and stacking records from several scenario files.
 ---
 
-# Read GAMS GDX files
+# Read GAMS GDX files with R
 
 Use R GAMS Transfer (`gamstransfer`) for all GDX reads and base R for analysis. Reuse loaded records for follow-up queries.
 
